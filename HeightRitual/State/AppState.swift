@@ -38,7 +38,8 @@ final class AppState {
         camera: CameraController(),
         processor: VideoCutout(),
         controller: ControllerManager(),
-        scheduler: TaskScheduler()
+        scheduler: TaskScheduler(),
+        countdownSound: CountdownSpeaker()
     )
 
     let store: Store
@@ -47,10 +48,16 @@ final class AppState {
     @ObservationIgnored let processor: ClipProcessing
     @ObservationIgnored let controller: ControllerLink
     @ObservationIgnored let scheduler: Scheduling
+    @ObservationIgnored let countdownSound: CountdownSounding
 
     static let filmSeconds = 5
+    static let countdownSeconds = 3
+    /// Filming starts when the start sound is over, so the sound is not in the clip.
+    static let startSoundSeconds = 0.8
     /// How long auto play shows a record without a clip (sample records).
     static let stillSeconds = 1.5
+    /// After a control is used in the exhibition's life story, it plays on by itself after this long.
+    static let exhibitHoldSeconds = 20.0
     /// How long the check stays green before a confirmed choice opens.
     static let confirmSeconds = 0.35
     static let maxNameLength = 12
@@ -134,17 +141,20 @@ final class AppState {
     @ObservationIgnored private var timer: ScheduledTask?
     @ObservationIgnored private var noticeTimer: ScheduledTask?
     @ObservationIgnored private var processingTask: Task<Void, Never>?
+    /// Who was chosen before the exhibition's life story started.
+    @ObservationIgnored private var exhibitReturnID: UUID?
     @ObservationIgnored private(set) var settingsReturn: Route = .home
     @ObservationIgnored private(set) var memberEditReturn: Route = .home
 
     init(store: Store, settings: SettingsStore, camera: CameraProviding, processor: ClipProcessing,
-         controller: ControllerLink, scheduler: Scheduling) {
+         controller: ControllerLink, scheduler: Scheduling, countdownSound: CountdownSounding) {
         self.store = store
         self.settings = settings
         self.camera = camera
         self.processor = processor
         self.controller = controller
         self.scheduler = scheduler
+        self.countdownSound = countdownSound
         // 첫 실행: 셋업 마법사부터 (SPEC 5, W)
         if settings.wizardDone {
             route = .home
@@ -236,7 +246,13 @@ final class AppState {
         case .makeHeight(let state):
             handleHeight(event, state)
         case .memoryWall:
-            if isAutoPlaying { handleAutoPlay(event) } else { handleManual(event) }
+            if isExhibit {
+                handleExhibit(event)
+            } else if isAutoPlaying {
+                handleAutoPlay(event)
+            } else {
+                handleManual(event)
+            }
         case .record:
             if event == .cancel { go(to: .memoryWall) }
         case .memberEdit(let id?):
@@ -324,7 +340,10 @@ final class AppState {
     private func handleFilm(_ event: ControlEvent, _ state: FilmState) {
         switch (state, event) {
         case (.ready, .confirm), (.ready, .record):
-            startFilming()
+            countdownTick(Self.countdownSeconds)
+        case (.countdown, .cancel), (.countdown, .confirm), (.countdown, .record):
+            // Nothing has been filmed yet, so stopping is the same as Cancel.
+            go(to: .makeFilm(.ready))
         case (.ready, .cancel):
             menuChoice = .record
             go(to: .memberMenu)
@@ -415,9 +434,10 @@ final class AppState {
         }
         if previous == .memoryWall && next != .memoryWall {
             isAutoPlaying = false
+            if isExhibit { memberID = exhibitReturnID }
         }
         if next == .memoryWall && previous != .memoryWall {
-            if case .record = previous {} else { showsLookbackHint = true }
+            if case .record = previous {} else { showsLookbackHint = !isExhibit }
         }
         let onWall: (Route) -> Bool = { if case .record = $0 { return true }; return $0 == .memoryWall }
         if onWall(previous) && !onWall(next) { wallPlayer.stop() }
@@ -431,6 +451,14 @@ final class AppState {
             highlight = memberID.flatMap { id in store.members.firstIndex { $0.id == id } }
                 ?? min(highlight, store.members.count)
         }
+
+        if case .makeFilm(.countdown) = previous {
+            switch next {
+            case .makeFilm(.countdown), .makeFilm(.filming): break
+            default: countdownSound.stop()
+            }
+        }
+        if next == .makeFilm(.ready) && settings.soundOn { countdownSound.prepare() }
 
         if next.usesCamera && !previous.usesCamera { camera.startPreview(askMicrophone: settings.soundOn) }
         if previous.usesCamera && !next.usesCamera { camera.stopPreview() }
@@ -553,9 +581,18 @@ final class AppState {
 
     // MARK: Film (M2)
 
-    /// Record starts filming at once (no countdown); the screens show the time left.
-    func startFilming() {
-        guard route == .makeFilm(.ready) else { return }
+    /// "Three, two, one" and the start sound (silent with Sound off), then filming.
+    private func countdownTick(_ left: Int) {
+        go(to: .makeFilm(.countdown(left)))
+        if settings.soundOn {
+            if left > 0 { countdownSound.say(left) } else { countdownSound.playStart() }
+        }
+        timer = scheduler.after(left > 0 ? 1 : Self.startSoundSeconds) { [weak self] in
+            if left > 0 { self?.countdownTick(left - 1) } else { self?.startFilming() }
+        }
+    }
+
+    private func startFilming() {
         camera.startRecording(sound: settings.soundOn)
         filmingTick(Self.filmSeconds)
     }
@@ -776,10 +813,13 @@ final class AppState {
 
     /// The clip file for a record: the cut-out, or the clip as filmed with Show background.
     func clipURL(_ record: GrowthRecord) -> URL? {
-        let file = settings.showBackground ? (record.rawVideoFile ?? record.videoFile)
-                                           : (record.videoFile ?? record.rawVideoFile)
+        let file = showsBackground ? (record.rawVideoFile ?? record.videoFile)
+                                   : (record.videoFile ?? record.rawVideoFile)
         return store.mediaURL(file)
     }
+
+    /// Clips as filmed instead of the cut-out, for what Lookback shows now.
+    var showsBackground: Bool { isExhibit ? settings.exhibitBackground : settings.showBackground }
 
     func setShowBackground(_ on: Bool) {
         settings.showBackground = on
@@ -795,10 +835,69 @@ final class AppState {
         wallPlayer.play(url, sound: settings.soundOn && record.hasSound, soundFrom: url == raw ? nil : raw)
     }
 
+    // MARK: The exhibition's life story (Settings > developer page)
+
+    /// Lookback is showing the bundled life story, not someone of this family.
+    var isExhibit: Bool { memberID == Exhibit.member.id }
+
+    /// Plays Nora's twelve records in order, over and over, until Back. With its auto play off, the
+    /// first record repeats until someone moves.
+    func startExhibit() {
+        guard !isExhibit else { return }
+        exhibitReturnID = memberID
+        memberID = Exhibit.member.id
+        recordIndex = 0
+        go(to: .memoryWall)
+        playExhibit()
+    }
+
+    /// The knob, Left and Right move by hand, round from the last record to the first. Confirm holds
+    /// a record, or plays on; with auto play off it replays the clip. Back goes Home.
+    private func handleExhibit(_ event: ControlEvent) {
+        switch event {
+        case .knob(let steps): moveExhibit(by: steps)
+        case .left: moveExhibit(by: -1)
+        case .right: moveExhibit(by: 1)
+        case .confirm where !settings.exhibitAutoPlay: replayCount += 1
+        case .confirm, .autoPlayToggle: isAutoPlaying ? holdExhibit() : playNextExhibit()
+        case .cancel: go(to: .home)
+        case .record, .mode: break
+        }
+    }
+
+    private func moveExhibit(by steps: Int) {
+        let count = currentRecords.count
+        recordIndex = ((recordIndex + steps) % count + count) % count
+        replayCount += 1
+        holdExhibit()
+    }
+
+    /// The chosen clip repeats. 관람객이 만지고 그냥 가도 전시가 멈춰 있지 않게, 잠시 뒤 다시 이어서 재생한다.
+    private func holdExhibit() {
+        isAutoPlaying = false
+        timer?.cancel()
+        guard settings.exhibitAutoPlay else { return }
+        timer = scheduler.after(Self.exhibitHoldSeconds) { [weak self] in self?.playNextExhibit() }
+    }
+
+    private func playNextExhibit() {
+        recordIndex = (recordIndex + 1) % currentRecords.count
+        playExhibit()
+    }
+
+    /// Unlike `startAutoPlay`, this does not change the family's auto play setting.
+    private func playExhibit() {
+        replayCount += 1
+        guard settings.exhibitAutoPlay else { return }
+        timer?.cancel()
+        isAutoPlaying = true
+        scheduleAutoPlayStep()
+    }
+
     // MARK: One record (R3)
 
     func openRecord(_ id: UUID) {
-        guard store.record(id) != nil else { return }
+        guard store.record(id) != nil else { return }   // the exhibition's records are not in the store
         if isAutoPlaying { stopAutoPlay() }
         go(to: .record(id))
     }
@@ -1360,6 +1459,7 @@ final class AppState {
     private func updateLight() {
         var next = light
         switch route {
+        case .makeFilm(.countdown): next.recording = .countdown
         case .makeFilm(.filming), .makeHeight(.cuttingOut): next.recording = .steady
         default: next.recording = .off
         }

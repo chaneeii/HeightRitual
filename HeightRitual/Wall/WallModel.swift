@@ -69,12 +69,22 @@ struct WallModel: Equatable {
     var liveLabel: String?
     /// Countdown number or seconds left while filming.
     var bigNumber: Int?
-    /// Height of the standing outline on the foot guide.
+    /// Height of the standing outline on the foot guide; nil shows only the foot marks.
     var guideMM: Int?
     var fitValue: FitValue?
     /// The controller's choice on the settings pages: the point colour, Black drawn white.
     var selection: Color = .white
     var unit: HeightUnit = .cm
+
+    /// The marks whose label is drawn: the selected one, then from the newest back, each at least
+    /// `minGap` millimetres away from the labels already there.
+    func labelledMarks(minGap: Double) -> Set<Int> {
+        let order = marks.indices.filter { marks[$0].selected } + marks.indices.reversed().filter { !marks[$0].selected }
+        return order.reduce(into: []) { kept, index in
+            let free = kept.allSatisfy { abs(Double(marks[$0].heightMM - marks[index].heightMM)) >= minGap }
+            if free { kept.insert(index) }
+        }
+    }
 }
 
 extension AppState {
@@ -100,7 +110,7 @@ extension AppState {
             model.accent = Palette.color(currentMember?.colorIndex ?? 0)
             model.marks = marks(of: memberID, selecting: recordIndex)
             if let record = selectedRecord, let member = currentMember {
-                let raw = settings.showBackground && record.rawVideoFile != nil || record.videoFile == nil
+                let raw = showsBackground && record.rawVideoFile != nil || record.videoFile == nil
                 model.figure = .init(heightMM: record.heightMM, posterFile: record.posterFile,
                                      hasClip: clipURL(record) != nil,
                                      bodyRatio: raw ? record.rawBodyRatio : record.bodyRatio,
@@ -157,12 +167,12 @@ extension AppState {
         case .home, .memberMenu, .addMember, .tutorial:
             model.kind = .screen
 
-        case .makeFilm:
-            // Ready and filming: the life-size outline to stand in; the wall's own screen
-            // (title, Record, time left) is laid over it (`WallFilmOverlay`).
+        case .makeFilm(let film):
+            // Ready and 3-2-1: the life-size outline to stand in; filming: only the foot marks. The
+            // wall's own screen (title, Record, the numbers) is laid over it (`WallFilmOverlay`).
             model.kind = .footGuide
             model.accent = Theme.guide
-            model.guideMM = FootGuide.outlineMM(lastMM: memberID.flatMap(store.lastRecord)?.heightMM)
+            model.guideMM = !film.showsOutline ? nil : FootGuide.outlineMM(lastMM: memberID.flatMap(store.lastRecord)?.heightMM)
 
         case .makeHeight, .makeSaved:
             model.kind = .screen

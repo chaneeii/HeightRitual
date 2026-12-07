@@ -2,29 +2,28 @@ import SwiftUI
 
 // MARK: M2 film: before and while filming (Figma 223:347, 223:684; wall 223:1914, 223:1983)
 
-/// The phone while filming: the camera picture with the outline to stand in, Record, then a bar
-/// that fills over the five seconds. There is no countdown: Record films at once.
+/// The phone while filming: the camera picture with the outline to stand in and Record, then 3-2-1
+/// with a voice, then (with only the foot marks) a bar that fills over the five seconds.
 struct FilmScreen: View {
     let film: FilmState
     @Environment(AppState.self) private var state
 
     var body: some View {
         let name = state.currentMember?.name ?? ""
-        let filming = film != .ready
-
         DesignCanvas(surface: .phone) {
             ScreenHeading(surface: .phone,
-                          title: filming ? Text("Recording…") : Text("Measure \(name)"),
-                          subtitle: filming ? Text("Hold still for a few seconds")
-                                            : Text("Stand inside the outline, feet on the marks."))
+                          title: title(name), subtitle: subtitle)
 
             camera
                 .position(x: 201, y: 500)
 
-            if filming {
+            switch film {
+            case .filming:
                 FilmProgressBar(width: 336, height: 18)
                     .position(x: 201, y: 808)
-            } else {
+            case .countdown:
+                EmptyView()
+            case .ready:
                 PillButton(surface: .phone, title: Text("Record"), systemImage: "record.circle",
                            style: .record, size: CGSize(width: 186, height: 68)) {
                     state.handle(.record)
@@ -37,6 +36,18 @@ struct FilmScreen: View {
         .ignoresSafeArea()
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden()
+    }
+
+    private func title(_ name: String) -> Text {
+        switch film {
+        case .ready: return Text("Measure \(name)")
+        case .countdown: return Text("Get ready")
+        case .filming: return Text("Recording…")
+        }
+    }
+
+    private var subtitle: Text {
+        film == .ready ? Text("Stand inside the outline, feet on the marks.") : Text("Hold still for a few seconds")
     }
 
     @ViewBuilder private var camera: some View {
@@ -59,7 +70,11 @@ struct FilmScreen: View {
                 .background(Color.black)
             } else {
                 CameraPreview(session: state.cameraSession)
-                FootGuideOverlay(guide: state.footGuide, accent: Theme.guide)
+                FootGuideOverlay(guide: state.footGuide, accent: Theme.guide, feetOnly: !film.showsOutline)
+            }
+            if case .countdown(let left) = film {
+                CountdownNumber(left: left, size: 150)
+                    .frame(width: size.width, height: size.height)
             }
             if case .filming(let left) = film {
                 Text(verbatim: "\(left)")
@@ -76,8 +91,23 @@ struct FilmScreen: View {
     }
 }
 
-/// The wall while filming, laid over the life-size outline: the title and Record, then the bar
-/// and the seconds left.
+/// 3, 2, 1, then "Go" with the start sound.
+private struct CountdownNumber: View {
+    let left: Int
+    let size: CGFloat
+
+    var body: some View {
+        Text(verbatim: left > 0 ? "\(left)" : "Go")
+            .font(.system(size: size, weight: .bold).monospacedDigit())
+            .foregroundStyle(Theme.paper)
+            .shadow(color: .black.opacity(0.4), radius: size * 0.06)
+            .contentTransition(.numericText(countsDown: true))
+            .animation(.snappy, value: left)
+    }
+}
+
+/// The wall around filming. Over the life-size outline: the title and Record, then 3-2-1. While
+/// filming, with only the foot marks: the bar and the seconds left.
 struct WallFilmOverlay: View {
     let film: FilmState
     @Environment(AppState.self) private var state
@@ -94,6 +124,11 @@ struct WallFilmOverlay: View {
                            style: .record, size: CGSize(width: 240, height: 86))
                     .position(x: 304, y: 380)
                     .confirmSqueeze(state.confirmCount)
+            case .countdown(let left):
+                ScreenHeading(surface: .wall, title: Text("Get ready"), subtitle: Text("Hold still for a few seconds"),
+                              onDark: true, top: 160)
+                CountdownNumber(left: left, size: 190)
+                    .position(x: 304, y: 400)
             case .filming(let left):
                 FilmProgressBar(width: 488, height: 17, track: Color(white: 0.3), fill: Theme.paper)
                     .position(x: 304, y: 61)

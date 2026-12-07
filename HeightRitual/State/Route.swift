@@ -2,7 +2,19 @@ import Foundation
 
 enum FilmState: Equatable {
     case ready
+    /// 3, 2, 1, then 0 while the start sound plays; nothing is filmed yet.
+    case countdown(Int)
     case filming(secondsLeft: Int)
+
+    /// The line and the outline to stand in: gone from the start sound on, so nothing is drawn over
+    /// the person in the film. The foot marks stay, to keep standing on the spot.
+    var showsOutline: Bool {
+        switch self {
+        case .ready: return true
+        case .countdown(let left): return left > 0
+        case .filming: return false
+        }
+    }
 }
 
 enum HeightState: Equatable {
@@ -15,6 +27,8 @@ enum SettingsPage: Equatable {
     case list, family, setupGuide, fitToWall, cameraPosition, units, sound, controller, permissions
     /// Load sample family and Delete everything ask first, on the phone and the projector.
     case confirmSample, confirmDelete
+    /// For the team: the exhibition's life story. Not in the list; opened by tapping the version five times.
+    case developer
 }
 
 /// What the controller moves through on the projector's settings grid, in order: Setup guide

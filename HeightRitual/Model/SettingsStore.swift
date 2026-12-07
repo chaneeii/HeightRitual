@@ -71,6 +71,10 @@ final class SettingsStore {
     var autoPlay: Bool { didSet { save(autoPlay, "autoPlay") } }
     /// Memory shows clips as filmed, with their background, instead of the cut-out.
     var showBackground: Bool { didSet { save(showBackground, "showBackground") } }
+    /// The same for the exhibition's life story, so trying it there leaves the family's Lookback alone.
+    var exhibitBackground: Bool { didSet { save(exhibitBackground, "exhibitBackground") } }
+    /// The life story goes on by itself; off, it is only moved by hand.
+    var exhibitAutoPlay: Bool { didSet { save(exhibitAutoPlay, "exhibitAutoPlay") } }
     /// The point colour of the redesign (`Theme.accent`): an index into `Palette.memberColors`,
     /// or nil for the default black.
     var accentIndex: Int? { didSet { save(accentIndex, "accentIndex") } }
@@ -95,6 +99,8 @@ final class SettingsStore {
         soundOn = load("soundOn") ?? true
         autoPlay = load("autoPlay") ?? false
         showBackground = load("showBackground") ?? false
+        exhibitBackground = load("exhibitBackground") ?? false
+        exhibitAutoPlay = load("exhibitAutoPlay") ?? true
         wall = load("wall") ?? Calibration()
         camera = load("camera") as CameraPosition?
         wizardDone = load("wizardDone") ?? false

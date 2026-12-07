@@ -38,6 +38,15 @@ final class FakeController: ControllerLink {
     func forget() {}
 }
 
+@MainActor
+final class FakeCountdownSound: CountdownSounding {
+    var played: [String] = []
+    func prepare() {}
+    func say(_ number: Int) { played.append("\(number)") }
+    func playStart() { played.append("start") }
+    func stop() { played.append("stop") }
+}
+
 /// Time moves only when the test calls `advance(_:)`.
 @MainActor
 final class ManualScheduler: Scheduling {
@@ -78,6 +87,7 @@ struct Harness {
     let camera: FakeCamera
     let controller: FakeController
     let scheduler: ManualScheduler
+    let countdownSound = FakeCountdownSound()
     let directory: URL
 
     /// `setupDone` false runs the first-start wizard, as on a new phone.
@@ -96,7 +106,8 @@ struct Harness {
                          camera: camera,
                          processor: HangingProcessor(),
                          controller: controller,
-                         scheduler: scheduler)
+                         scheduler: scheduler,
+                         countdownSound: countdownSound)
     }
 
     var nora: Member { state.store.members[0] }
@@ -114,10 +125,16 @@ struct Harness {
         confirm()
     }
 
+    /// M2 ready -> 3-2-1 and the start sound -> filming.
+    func startFilming(with event: ControlEvent = .record) {
+        state.handle(event)
+        scheduler.advance(Double(AppState.countdownSeconds) + AppState.startSoundSeconds)
+    }
+
     /// M2 -> filming -> stop early -> M3 cutting out.
     func filmAndStop() {
         openFilm()
-        state.handle(.record)
+        startFilming()
         scheduler.advance(1)
         state.handle(.record)
     }

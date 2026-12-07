@@ -32,7 +32,7 @@ struct RecordFigure: View {
 
     var body: some View {
         GeometryReader { geo in
-            let floor = geo.size.height * 0.89
+            let floor = clipFloor(in: geo.size) ?? geo.size.height * 0.89
             ZStack(alignment: .topLeading) {
                 Color.black
                 if let record, state.clipURL(record) != nil {
@@ -56,6 +56,14 @@ struct RecordFigure: View {
             }
         }
     }
+
+    /// Where the feet are in the clip, which is fitted into the card. Nil without a clip.
+    private func clipFloor(in size: CGSize) -> CGFloat? {
+        guard let figure = record == nil ? nil : state.wallModel.figure, figure.hasClip,
+              let feet = figure.floorRatio, let aspect = figure.aspect else { return nil }
+        let height = min(size.height, size.width / CGFloat(aspect))
+        return (size.height + height) / 2 - CGFloat(feet) * height
+    }
 }
 
 // MARK: R2 Lookback on the phone (Figma 223:1175)
@@ -74,7 +82,7 @@ struct PlaybackScreen: View {
 
         DesignCanvas(surface: .phone) {
             ScreenHeading(surface: .phone, title: Text("\(name)'s growth"),
-                          subtitle: records.isEmpty ? Text("No records yet") : Text("Swipe to look back"))
+                          subtitle: subtitle(isEmpty: records.isEmpty))
 
             ZStack(alignment: .top) {
                 RecordFigure(record: record, tallestMM: records.map(\.heightMM).max() ?? 1)
@@ -84,7 +92,9 @@ struct PlaybackScreen: View {
             .frame(width: 279, height: 495)
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
-            .onTapGesture { if let record { state.openRecord(record.id) } }
+            .onTapGesture {
+                if state.isExhibit { state.handle(.confirm) } else if let record { state.openRecord(record.id) }
+            }
             .position(x: 201, y: 458)
 
             if let record {
@@ -114,12 +124,18 @@ struct PlaybackScreen: View {
         .gesture(
             DragGesture(minimumDistance: 20).onEnded { value in
                 guard abs(value.translation.width) > 40 else { return }
-                state.moveRecord(by: value.translation.width < 0 ? 1 : -1)
+                state.handle(value.translation.width < 0 ? .right : .left)
             }
         )
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: index)
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden()
+    }
+
+    private func subtitle(isEmpty: Bool) -> Text {
+        if isEmpty { return Text("No records yet") }
+        guard state.isExhibit, state.settings.exhibitAutoPlay else { return Text("Swipe to look back") }
+        return state.isAutoPlaying ? Text("Playing on repeat") : Text("On hold, plays on by itself")
     }
 
     /// The selected height large in the middle, its neighbours faded at the edges.

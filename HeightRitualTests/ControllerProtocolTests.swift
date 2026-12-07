@@ -41,7 +41,7 @@ final class ControllerProtocolTests: XCTestCase {
         let h = Harness()
         h.openFilm()
         XCTAssertEqual(h.controller.lights.last?.bytes, [0, 1], "off, make light")
-        h.state.handle(.record)
+        h.startFilming()
         XCTAssertEqual(h.controller.lights.last?.recording, .steady, "steady while filming")
         h.state.handle(.record)
         XCTAssertEqual(h.controller.lights.last?.recording, .steady, "steady while cutting out")

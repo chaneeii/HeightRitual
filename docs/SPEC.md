@@ -490,5 +490,8 @@ Assumed in milestone 1 (simplest behaviour; confirm or change):
     English voice, then a short bell; filming starts when the bell is over, so it is not in the
     clip. With Sound off the countdown is only shown. The line and the outline disappear
     with the bell; the foot marks stay while filming. The onboarding still films without a countdown.
+    9 Dec: no "Go" after 1; the screen is empty while the bell plays. When filming ends, a short
+    falling pair of tones plays once the clip is closed, so it is not in the clip (not after Cancel,
+    silent with Sound off).
   - The dial (8 Dec): no arc line; a dot per millimetre, a short line at each half and a long one at
     each whole centimetre, fading out towards the sides.

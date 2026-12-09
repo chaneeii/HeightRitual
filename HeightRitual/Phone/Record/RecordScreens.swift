@@ -91,18 +91,22 @@ struct FilmScreen: View {
     }
 }
 
-/// 3, 2, 1, then "Go" with the start sound.
+/// 3, 2, 1; nothing while the start sound plays.
 private struct CountdownNumber: View {
     let left: Int
     let size: CGFloat
 
     var body: some View {
-        Text(verbatim: left > 0 ? "\(left)" : "Go")
-            .font(.system(size: size, weight: .bold).monospacedDigit())
-            .foregroundStyle(Theme.paper)
-            .shadow(color: .black.opacity(0.4), radius: size * 0.06)
-            .contentTransition(.numericText(countsDown: true))
-            .animation(.snappy, value: left)
+        ZStack {
+            if left > 0 {
+                Text(verbatim: "\(left)")
+                    .font(.system(size: size, weight: .bold).monospacedDigit())
+                    .foregroundStyle(Theme.paper)
+                    .shadow(color: .black.opacity(0.4), radius: size * 0.06)
+                    .contentTransition(.numericText(countsDown: true))
+            }
+        }
+        .animation(.snappy, value: left)
     }
 }
 

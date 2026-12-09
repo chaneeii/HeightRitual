@@ -44,6 +44,7 @@ final class FakeCountdownSound: CountdownSounding {
     func prepare() {}
     func say(_ number: Int) { played.append("\(number)") }
     func playStart() { played.append("start") }
+    func playEnd() { played.append("end") }
     func stop() { played.append("stop") }
 }
 

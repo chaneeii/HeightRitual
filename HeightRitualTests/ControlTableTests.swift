@@ -180,6 +180,7 @@ final class ControlTableTests: XCTestCase {
         XCTAssertFalse(h.camera.recording)
         h.scheduler.advance(10)
         XCTAssertEqual(s.route, .makeFilm(.ready), "cancelled filming stays cancelled")
+        XCTAssertFalse(h.countdownSound.played.contains("end"), "no end sound after Cancel")
 
         h.startFilming()
         h.scheduler.advance(1)
@@ -198,6 +199,15 @@ final class ControlTableTests: XCTestCase {
         h.startFilming()
         h.scheduler.advance(5)
         XCTAssertEqual(s.route, .makeHeight(.cuttingOut(progress: 0)))
+        XCTAssertEqual(h.countdownSound.played.last, "end", "the end sound once the clip is closed")
+        XCTAssertFalse(h.camera.recording)
+
+        h.countdownSound.played = []
+        s.handle(.cancel)
+        s.settings.soundOn = false
+        h.startFilming()
+        h.scheduler.advance(5)
+        XCTAssertFalse(h.countdownSound.played.contains("end"), "silent with Sound off")
     }
 
     // Row: M3 height: cutting out — Cancel discards and goes back to M2.

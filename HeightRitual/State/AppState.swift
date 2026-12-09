@@ -613,6 +613,8 @@ final class AppState {
                 if let movie { try? FileManager.default.removeItem(at: movie) }
                 return
             }
+            // The clip is closed now, so the end sound is not in it.
+            if settings.soundOn { countdownSound.playEnd() }
             startProcessing(movie)
         }
     }

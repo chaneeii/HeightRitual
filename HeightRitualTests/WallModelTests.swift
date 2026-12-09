@@ -60,8 +60,10 @@ final class WallModelTests: XCTestCase {
         var wall = h.state.wallModel
         XCTAssertEqual(wall.kind, .footGuide)
         XCTAssertEqual(wall.guideMM, 1310, "last height plus 10 cm")
-        h.state.handle(.record)
-        XCTAssertEqual(h.state.wallModel.kind, .footGuide, "the outline stays while filming")
+        h.startFilming()
+        wall = h.state.wallModel
+        XCTAssertEqual(wall.kind, .footGuide, "the foot marks stay while filming")
+        XCTAssertNil(wall.guideMM, "no outline or line on the person")
     }
 
     func testHeightAndSavedShowTheScreen() {

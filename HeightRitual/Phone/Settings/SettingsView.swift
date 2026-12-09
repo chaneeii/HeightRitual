@@ -61,6 +61,7 @@ struct SettingsPageView: View {
         case .confirmDelete: return "Delete everything"
         case .controller: return "Controller"
         case .permissions: return "Permissions"
+        case .developer: return "Developer"
         }
     }
 
@@ -76,6 +77,7 @@ struct SettingsPageView: View {
         case .confirmSample, .confirmDelete: SettingsQuestionPage()
         case .controller: ControllerPage()
         case .permissions: PermissionsPage()
+        case .developer: DeveloperPage()
         }
     }
 }
@@ -164,11 +166,29 @@ private struct SettingsList: View {
                 Text("Delete everything removes members, records and clips. Setup values are kept.")
             }
             .listRowBackground(SettingsStyle.row)
+            Section {
+                // 팀 전용: 버전을 다섯 번 탭하면 개발자 페이지 (전시용 오토플레이). 일부러 숨겨 둔 것.
+                Text(verbatim: Self.version)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .onTapGesture(count: 5) { state.openSettingsPage(.developer) }
+            }
+            .listRowBackground(Color.clear)
         }
         .scrollContentBackground(.hidden)
         .background(SettingsStyle.background)
         .tint(SettingsStyle.icon)
         .environment(\.colorScheme, .light)
+    }
+
+    /// "Version 0.1 (2)"
+    private static var version: String {
+        let info = Bundle.main.infoDictionary
+        let version = info?["CFBundleShortVersionString"] as? String ?? "?"
+        let build = info?["CFBundleVersion"] as? String ?? "?"
+        return "Version \(version) (\(build))"
     }
 
     /// A row with its title, one line on what it is for, and the current value.

@@ -102,21 +102,21 @@ final class ControlTableTests: XCTestCase {
         XCTAssertEqual(s.route, .addMember, "Save with no letters does nothing")
     }
 
-    // Row: M2 film: ready — Confirm or Record films at once (no countdown), Cancel goes back to
-    // the member menu.
+    // Row: M2 film: ready — Confirm or Record counts down and films, Cancel goes back to the
+    // member menu.
     func testFilmReady() {
         let h = Harness()
         let s = h.state
 
         h.openFilm()
         XCTAssertTrue(h.camera.previewing)
-        s.handle(.confirm)
+        h.startFilming(with: .confirm)
         XCTAssertEqual(s.route, .makeFilm(.filming(secondsLeft: 5)))
         XCTAssertTrue(h.camera.recording)
 
         s.handle(.cancel)
         XCTAssertEqual(s.route, .makeFilm(.ready))
-        s.handle(.record)
+        h.startFilming()
         XCTAssertEqual(s.route, .makeFilm(.filming(secondsLeft: 5)))
 
         s.handle(.cancel)
@@ -125,13 +125,54 @@ final class ControlTableTests: XCTestCase {
         XCTAssertFalse(h.camera.previewing)
     }
 
+    // Row: M2 countdown — "three, two, one" and the start sound before the camera records; any of
+    // Cancel, Confirm and Record goes back to ready.
+    func testCountdown() {
+        let h = Harness()
+        let s = h.state
+
+        h.openFilm()
+        s.handle(.confirm)
+        XCTAssertEqual(s.route, .makeFilm(.countdown(3)))
+        XCTAssertEqual(h.controller.lights.last?.recording, .countdown)
+        h.scheduler.advance(2)
+        XCTAssertEqual(s.route, .makeFilm(.countdown(1)))
+        XCTAssertNotNil(s.wallModel.guideMM, "the outline stays while getting ready")
+        h.scheduler.advance(1)
+        XCTAssertEqual(h.countdownSound.played, ["3", "2", "1", "start"])
+        XCTAssertNil(s.wallModel.guideMM, "gone with the start sound")
+        XCTAssertFalse(h.camera.recording, "the start sound is not in the clip")
+        h.scheduler.advance(AppState.startSoundSeconds)
+        XCTAssertTrue(h.camera.recording)
+        XCTAssertFalse(h.countdownSound.played.contains("stop"))
+        s.handle(.cancel)
+
+        for event in [ControlEvent.cancel, .confirm, .record] {
+            s.handle(.confirm)
+            h.scheduler.advance(1)
+            s.handle(event)
+            XCTAssertEqual(s.route, .makeFilm(.ready), "\(event) stops the countdown")
+            XCTAssertEqual(h.countdownSound.played.last, "stop")
+            h.scheduler.advance(10)
+            XCTAssertEqual(s.route, .makeFilm(.ready))
+            XCTAssertFalse(h.camera.recording)
+        }
+        XCTAssertNil(s.notice, "nothing was lost")
+
+        h.countdownSound.played = []
+        s.settings.soundOn = false
+        h.startFilming()
+        XCTAssertEqual(h.countdownSound.played, [], "silent with Sound off")
+        XCTAssertTrue(h.camera.recording)
+    }
+
     // Row: M2 filming — the seconds count down, Cancel discards, Record stops early.
     func testFilming() {
         let h = Harness()
         let s = h.state
 
         h.openFilm()
-        s.handle(.record)
+        h.startFilming()
         h.scheduler.advance(2)
         XCTAssertEqual(s.route, .makeFilm(.filming(secondsLeft: 3)))
         s.handle(.cancel)
@@ -139,24 +180,34 @@ final class ControlTableTests: XCTestCase {
         XCTAssertFalse(h.camera.recording)
         h.scheduler.advance(10)
         XCTAssertEqual(s.route, .makeFilm(.ready), "cancelled filming stays cancelled")
+        XCTAssertFalse(h.countdownSound.played.contains("end"), "no end sound after Cancel")
 
-        s.handle(.record)
+        h.startFilming()
         h.scheduler.advance(1)
         s.handle(.record)
         XCTAssertEqual(s.route, .makeHeight(.cuttingOut(progress: 0)), "Record stops early")
 
         // Confirm (the round button) stops early too: the box has no Record button.
         s.handle(.cancel)
-        s.handle(.confirm)
+        h.startFilming(with: .confirm)
         h.scheduler.advance(1)
         s.handle(.confirm)
         XCTAssertEqual(s.route, .makeHeight(.cuttingOut(progress: 0)))
 
         // Without a press, filming ends by itself after 5 s.
         s.handle(.cancel)
-        s.handle(.record)
+        h.startFilming()
         h.scheduler.advance(5)
         XCTAssertEqual(s.route, .makeHeight(.cuttingOut(progress: 0)))
+        XCTAssertEqual(h.countdownSound.played.last, "end", "the end sound once the clip is closed")
+        XCTAssertFalse(h.camera.recording)
+
+        h.countdownSound.played = []
+        s.handle(.cancel)
+        s.settings.soundOn = false
+        h.startFilming()
+        h.scheduler.advance(5)
+        XCTAssertFalse(h.countdownSound.played.contains("end"), "silent with Sound off")
     }
 
     // Row: M3 height: cutting out — Cancel discards and goes back to M2.
@@ -201,7 +252,7 @@ final class ControlTableTests: XCTestCase {
         XCTAssertEqual(s.route, .makeFilm(.ready), "Cancel is Retake")
         XCTAssertNil(s.draft)
 
-        h.state.handle(.record)
+        h.startFilming()
         h.scheduler.advance(1)
         s.handle(.record)
         s.finishProcessing(ProcessedClip(estimatedMM: 1225))
@@ -704,7 +755,7 @@ final class ControlTableTests: XCTestCase {
         XCTAssertEqual(s.route, .makeFilm(.ready))
 
         // Leaving from filming also discards.
-        s.handle(.record)
+        h.startFilming()
         h.scheduler.advance(4)
         s.openSettings()
         XCTAssertFalse(h.camera.recording)

@@ -22,9 +22,11 @@ final class RecordScreenshots: XCTestCase {
         tap(124, 414); pause(1.5)          // Record
         save("M2-film-phone")
         debug(); save("M2-film-wall")
-        pad("Confirm"); pause(2.2); save("M2-filming-wall")
+        pad("Confirm"); pause(1.2); save("M2-countdown-wall")
+        pause(4); save("M2-filming-wall")
         debug(); save("M2-filming-phone")
-        pause(4); save("M3-height-phone")
+        _ = app.buttons["Save"].waitForExistence(timeout: 20)
+        pause(1); save("M3-height-phone")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.6, dy: 0.76))
             .press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.76)))
         pause(1); save("M3-height-phone-dragged")

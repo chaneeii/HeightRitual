@@ -26,10 +26,12 @@ controller light. P1 live foot check and the camera position auto-detect are not
   NavigationStacks drawn from `AppState.route` (`State/Navigation.swift`; the system back button
   sends Cancel), Settings and A1 as sheets with Forms.
 - iPhone and iPad, portrait, full screen. Follows the phone's light or dark appearance.
+- Exhibition's life story: Settings, tap the version five times, Play Nora's life story. Bundled data
+  in `Model/Exhibit.swift`, clips in `Resources/Exhibit` made by `scripts/make-exhibit-clips.swift`.
 - English only (localization removed 17 Oct). Strings built in code still go through `L(_:)`,
   dates use `Locale.english`.
 - The controller connects on a device. The v4 box (Back, knob encoder, Left, Confirm, Right; power bank) runs `Firmware/controller/`; it compiles but has not run on the box yet. `Firmware/controller_buttons/` is the old breadboard build.
-- 70 unit tests in `HeightRitualTests/` pass in the simulator (scheme runs them in English).
+- 77 unit tests in `HeightRitualTests/` pass in the simulator (scheme runs them in English).
 
 ## Commands
 

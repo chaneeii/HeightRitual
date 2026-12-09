@@ -128,12 +128,15 @@ struct WallCanvas: View {
             drawOutline(ctx, g, heightCM: Double(figure.heightMM) / 10, centerX: figureX, filled: true)
         }
 
-        // 2. A pencil mark for every record; the selected one in white.
-        for mark in model.marks {
+        // 2. A pencil mark for every record; the selected one in white. Labels that would run into
+        // the selected one or a newer one are left out (heights a centimetre or two apart).
+        let labelled = model.labelledMarks(minGap: size * 1.3 / g.length(cm: 0.1))
+        for (index, mark) in model.marks.enumerated() {
             let y = g.y(mm: mark.heightMM)
             ctx.stroke(line(lineLeft, lineRight, y),
                        with: .color(mark.selected ? Theme.paper : pencil.opacity(0.45)),
                        lineWidth: mark.selected ? 3 : 1.5)
+            guard labelled.contains(index) else { continue }
             let text = Text(mark.label)
                 .font(.system(size: mark.selected ? size * 1.25 : size, weight: mark.selected ? .semibold : .regular))
                 .foregroundColor(mark.selected ? Theme.paper : pencil.opacity(0.6))
@@ -176,17 +179,16 @@ struct WallCanvas: View {
 
     private func drawFootGuide(_ ctx: GraphicsContext, _ g: WallGeometry) {
         let floor = g.y(cm: 0)
-        ctx.stroke(line(g.centerX - g.length(cm: 40), g.centerX + g.length(cm: 40), floor),
-                   with: .color(pencil.opacity(0.7)), lineWidth: 2)
         // Two foot marks, heels on the floor line.
         for side in [-1.0, 1.0] {
             let rect = CGRect(x: g.centerX + g.length(cm: side < 0 ? -12 : 2), y: floor - g.length(cm: 3),
                               width: g.length(cm: 10), height: g.length(cm: 3))
             ctx.fill(Path(roundedRect: rect, cornerRadius: g.length(cm: 1.5)), with: .color(model.accent.opacity(0.6)))
         }
-        if let mm = model.guideMM {
-            drawOutline(ctx, g, heightCM: Double(mm) / 10, centerX: g.centerX)
-        }
+        guard let mm = model.guideMM else { return }
+        ctx.stroke(line(g.centerX - g.length(cm: 40), g.centerX + g.length(cm: 40), floor),
+                   with: .color(pencil.opacity(0.7)), lineWidth: 2)
+        drawOutline(ctx, g, heightCM: Double(mm) / 10, centerX: g.centerX)
         let text = Text("Heels on the line, back against the wall")
             .font(.system(size: font(g), design: .serif)).italic()
             .foregroundColor(pencil.opacity(0.8))
@@ -228,7 +230,7 @@ struct WallCanvas: View {
 
     /// Soft outline of a person, used for records without a clip.
     /// `filled`: a record without a clip (the sample family), drawn as a white figure at 80 % so it
-    /// shows; the outline to stand in while filming stays see-through.
+    /// shows; the outline to stand in before filming stays see-through.
     private func drawOutline(_ ctx: GraphicsContext, _ g: WallGeometry, heightCM: Double, centerX: CGFloat,
                              filled: Bool = false) {
         let shape = PersonOutline.path(heightPt: g.length(cm: heightCM), centerX: centerX, floorY: g.y(cm: 0))

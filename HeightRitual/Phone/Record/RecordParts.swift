@@ -80,7 +80,7 @@ struct FilmProgressBar: View {
 }
 
 /// The height dial (drawn after the reference picture in the redesign): a scale of centimetres
-/// on an arc that turns under a fixed needle. The value is animatable, so the scale glides when
+/// on a curve that turns under a fixed needle. The value is animatable, so the scale glides when
 /// the knob steps it. On the phone it is dragged sideways.
 struct HeightDial: View, Animatable {
     let surface: Surface
@@ -95,6 +95,8 @@ struct HeightDial: View, Animatable {
 
     /// Degrees of arc per centimetre.
     static let degreesPerCM = 14.0
+    /// Marks fade out to nothing at this angle on either side.
+    static let visibleDegrees = 60.0
 
     var radius: CGFloat { surface.v(176, 232) }
 
@@ -107,40 +109,45 @@ struct HeightDial: View, Animatable {
                 return CGPoint(x: center.x + r * CGFloat(Darwin.sin(a)), y: center.y - r * CGFloat(Darwin.cos(a)))
             }
 
-            // The arc.
-            var arc = Path()
-            arc.addArc(center: center, radius: radius, startAngle: .degrees(-180), endAngle: .degrees(0), clockwise: false)
-            ctx.stroke(arc, with: .color(Theme.dialTick.opacity(0.18)), lineWidth: 1.5 * k)
-
-            // Ticks every millimetre, longer at half and whole centimetres, numbers on whole ones.
-            let first = Int(((valueCM - 7) * 10).rounded(.down)), last = Int(((valueCM + 7) * 10).rounded(.up))
+            // One track of marks, all centred on the same radius: a dot every millimetre, a short
+            // line at the half and a long one at the whole centimetre, with its number. They fade
+            // out towards the sides, so no number is cut off at the edge.
+            let track = radius + 19 * k
+            let first = Int(((valueCM - 5) * 10).rounded(.down)), last = Int(((valueCM + 5) * 10).rounded(.up))
             for tenth in first...last {
                 let cm = Double(tenth) / 10
                 let degrees = (cm - valueCM) * Self.degreesPerCM
-                guard abs(degrees) < 82 else { continue }
+                guard abs(degrees) < Self.visibleDegrees else { continue }
+                let fade = Darwin.cos(degrees / Self.visibleDegrees * .pi / 2)
                 let whole = tenth % 10 == 0, half = tenth % 5 == 0
-                let fade = 1 - abs(degrees) / 95
-                var tick = Path()
-                tick.move(to: point(degrees, radius + 8 * k))
-                tick.addLine(to: point(degrees, radius + (whole ? 30 : half ? 19 : 13) * k))
-                ctx.stroke(tick, with: .color(Theme.dialTick.opacity(fade * (whole || half ? 1 : 0.55))),
-                           style: StrokeStyle(lineWidth: (whole ? 2.2 : half ? 1.6 : 1) * k, lineCap: .round))
+                if whole || half {
+                    let reach = (whole ? 11 : 5.5) * k
+                    var tick = Path()
+                    tick.move(to: point(degrees, track - reach))
+                    tick.addLine(to: point(degrees, track + reach))
+                    ctx.stroke(tick, with: .color(Theme.ink.opacity(fade * (whole ? 0.75 : 0.45))),
+                               style: StrokeStyle(lineWidth: 2 * k, lineCap: .round))
+                } else {
+                    let p = point(degrees, track), r = 1.35 * k
+                    ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: 2 * r, height: 2 * r)),
+                             with: .color(Theme.ink.opacity(fade * 0.4)))
+                }
                 if whole {
-                    let near = abs(cm - valueCM) < 0.5
+                    // Grows and rises a little as it comes under the needle.
+                    let near = max(0, 1 - abs(cm - valueCM) / 0.6)
                     let label = Text(verbatim: "\(Int(cm))")
-                        .font(.system(size: (near ? 24 : 17) * k, weight: near ? .bold : .regular).monospacedDigit())
-                        .foregroundColor(near ? Theme.dialNeedle : Theme.dialTick.opacity(fade))
-                    ctx.draw(label, at: point(degrees, radius + (near ? 58 : 46) * k), anchor: .center)
+                        .font(.system(size: (16 + 7 * near) * k, weight: near > 0.5 ? .semibold : .regular).monospacedDigit())
+                        .foregroundColor(Theme.ink.opacity(fade * (0.5 + 0.5 * near)))
+                    ctx.draw(label, at: point(degrees, radius + (47 + 9 * near) * k), anchor: .center)
                 }
             }
 
-            // The needle with its dot, fixed in the middle.
+            // The needle, fixed in the middle; a paper edge keeps the marks from touching it.
             var needle = Path()
-            needle.move(to: CGPoint(x: center.x, y: center.y - radius - 34 * k))
-            needle.addLine(to: CGPoint(x: center.x, y: center.y - radius + 34 * k))
-            ctx.stroke(needle, with: .color(Theme.dialNeedle), style: StrokeStyle(lineWidth: 5 * k, lineCap: .round))
-            let dot = CGRect(x: center.x - 8 * k, y: center.y - radius - 8 * k, width: 16 * k, height: 16 * k)
-            ctx.fill(Path(ellipseIn: dot), with: .color(Theme.dialNeedle))
+            needle.move(to: CGPoint(x: center.x, y: center.y - track - 17 * k))
+            needle.addLine(to: CGPoint(x: center.x, y: center.y - track + 17 * k))
+            ctx.stroke(needle, with: .color(Theme.paper), style: StrokeStyle(lineWidth: 10 * k, lineCap: .round))
+            ctx.stroke(needle, with: .color(Theme.dialNeedle), style: StrokeStyle(lineWidth: 4.5 * k, lineCap: .round))
         }
         .frame(width: width, height: height)
         .accessibilityHidden(true)

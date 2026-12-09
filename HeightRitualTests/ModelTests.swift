@@ -67,7 +67,7 @@ final class ModelTests: XCTestCase {
         first.state.handle(.knob(2))
         first.confirm()
         first.confirm()
-        first.state.handle(.record)
+        first.startFilming()
         first.scheduler.advance(1)
         first.state.handle(.record)
         first.state.finishProcessing(ProcessedClip())

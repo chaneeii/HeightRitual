@@ -107,7 +107,7 @@ Each step can be reopened from Settings.
 |---|---|---|---|
 | H | Home | The tab bar (Make, Memory) is Home; the app opens on R1. Settings button in the navigation bar. Status chips for projector and controller | As R1 |
 | M1 | Make: choose a family member | Grid of members (name, colour, last height), a + tile | Highlighted member's name, faint marks |
-| M2 | Make: film | Camera preview with the foot guide (section 8), one red button. States: ready, countdown 3-2-1, filming with seconds left | Ready: foot marks and an outline where to stand. Countdown and filming: dark, only the number |
+| M2 | Make: film | Camera preview with the foot guide (section 8), one red button. States: ready, countdown 3-2-1, filming with seconds left | Ready and countdown: foot marks and an outline where to stand. Filming: the foot marks, the bar and the seconds left |
 | M3 | Make: height | While cutting out: progress. Then the looping cut-out, the height in a large field (pre-filled), + and -, the note about the estimate, Save, Retake | The cut-out life-size at the shown height, with a dashed line that follows the number |
 | R1 | Memory: choose a family member | Same grid as M1, without + | Highlighted member's name, faint marks |
 | R2 | Memory: wall | Segmented control "Auto play / Manual" at the top. Copy of the wall. Manual: Previous, Next, Replay. Auto play: Stop. No Record: filming is only in Make | Marks for all records; the selected record's clip life-size; caption "Nora, Aug 2025, 121.0 cm". Auto play: each record in order |
@@ -164,11 +164,13 @@ The controller only reports what was used. The app decides what it means.
 | Member menu | Record or Lookback | Record / Lookback | Choose | Close the menu |
 | Add member (letter wheel) | Move through the keys | Previous / next key | Press the key (a letter, delete or done) | Back to home |
 | Film: ready | | | Start filming (3-2-1, then 5 s) | Back to the member menu |
+| Film: 3-2-1 | | | Stop, back to ready | Stop, back to ready |
 | Film: filming | | | Stop early | Discard, back to ready |
 | Height check | +/- 0.1 cm per click | -1 / +1 cm | Save | Retake |
 | Saved | | | See the growth (Lookback) | Return to home |
 | Lookback | Previous / next record | Previous / next record | Replay the clip | Back to the member menu |
 | Lookback, auto play on | Stop, then move | Stop, then move | Stop | Stop |
+| Exhibition's life story | Previous / next record, round | Previous / next record, round | Hold this record / play on (auto play off: replay) | Home |
 | Settings on the wall (grid) | Move through Setup guide and the tiles | Previous / next | Open the tile's page | Close Settings |
 | Settings: Units, Point colour, Sound | Choose an option | Previous / next option | Save, back to the grid | Back to the grid |
 | Settings: Permissions, Setup guide, Camera position | | | | Back to the grid |
@@ -258,7 +260,8 @@ Drawn over the camera preview, from the camera position values:
 - one line of text: "Heels on the line, back against the wall".
 
 On the wall, in the ready state: two foot marks at the floor line and the same outline, so the
-person can find the spot without looking at the phone. The wall goes dark at the countdown.
+person can find the spot without looking at the phone. The guide stays during 3-2-1. From the
+start sound on only the foot marks are left, on the phone and the wall.
 
 P1: while ready, the app runs person segmentation a few times per second. The guide turns green
 when the feet are within 3 cm of the floor line, the head is below the top of the picture and the
@@ -326,6 +329,8 @@ Settings     { unit: "cm" | "ftin", soundOn: Bool, autoPlay: Bool,
 - Settings in UserDefaults.
 - Sample family: Nora with six records, Leo with four, no clips (shown as soft outlines).
 - "Delete everything" removes members, records and media; setup values stay.
+- Exhibition's life story: Nora from age 1 to 19, twelve records with clips bundled in the app
+  (`Model/Exhibit.swift`, `Resources/Exhibit`). Never written to `records.json`, not on Home.
 
 ## 12. Requirements
 
@@ -475,3 +480,18 @@ Assumed in milestone 1 (simplest behaviour; confirm or change):
   - Settings > Point colour (19 Oct): black by default, or one of the member colours. Used for
     selection borders, the main button, the dial's needle, the filming bar, the saved check and
     the cursor; text stays black.
+  - Exhibition's life story (7 Dec, for the team): tapping the version at the bottom of Settings
+    five times opens a developer page, on the phone only. It plays the bundled records of Nora in
+    Lookback on repeat, on the phone and the wall. Moving by hand or Confirm holds a record; after
+    20 seconds it plays on by itself, so the stand never stays still. The developer
+    page has Auto play (on by default; off, records only change by hand and Confirm replays) and
+    Show background, both settings of their own. The clips are silent. Wall labels that would overlap are left out.
+  - Countdown again (7 Dec, replaces "no countdown" above): Confirm or Record counts 3-2-1 with an
+    English voice, then a short bell; filming starts when the bell is over, so it is not in the
+    clip. With Sound off the countdown is only shown. The line and the outline disappear
+    with the bell; the foot marks stay while filming. The onboarding still films without a countdown.
+    9 Dec: no "Go" after 1; the screen is empty while the bell plays. When filming ends, a short
+    falling pair of tones plays once the clip is closed, so it is not in the clip (not after Cancel,
+    silent with Sound off).
+  - The dial (8 Dec): no arc line; a dot per millimetre, a short line at each half and a long one at
+    each whole centimetre, fading out towards the sides.

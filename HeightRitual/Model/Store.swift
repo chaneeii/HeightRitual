@@ -31,19 +31,22 @@ final class Store {
 
     // MARK: Queries
 
-    func member(_ id: UUID) -> Member? { members.first { $0.id == id } }
+    func member(_ id: UUID) -> Member? {
+        id == Exhibit.member.id ? Exhibit.member : members.first { $0.id == id }
+    }
 
     func record(_ id: UUID) -> GrowthRecord? { records.first { $0.id == id } }
 
     /// Oldest first.
     func records(for memberID: UUID) -> [GrowthRecord] {
-        records.filter { $0.memberID == memberID }.sorted { $0.date < $1.date }
+        if memberID == Exhibit.member.id { return Exhibit.records }
+        return records.filter { $0.memberID == memberID }.sorted { $0.date < $1.date }
     }
 
     func lastRecord(for memberID: UUID) -> GrowthRecord? { records(for: memberID).last }
 
     func mediaURL(_ file: String?) -> URL? {
-        file.map { mediaDirectory.appendingPathComponent($0) }
+        file.map { Exhibit.url($0) ?? mediaDirectory.appendingPathComponent($0) }
     }
 
     // MARK: Members
